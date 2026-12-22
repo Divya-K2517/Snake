@@ -29,6 +29,7 @@ class SnakeGame:
         self.score = 0
         self.steps_since_food = 0
         self._place_food()
+        self.death = None
         return self.observe()
 
     def _place_food(self):
@@ -59,6 +60,9 @@ class SnakeGame:
 
         if self.is_deadly(head): #if the snake hits a wall or itself, the game is over
             #-10 points for dying
+            x,y = head
+            off = not (0 <= x < self.size and 0 <= y < self.size) #if x and y are not in the range of the board size, then the snake has hit a wall
+            self.death = "wall" if off else "self"
             return self.observe(), -10, True
 
         self.body.insert(0, head) #add the new head to the body
@@ -72,6 +76,8 @@ class SnakeGame:
         self.body.pop() #takes off the tail tip if no food eaten
         #end games where the snake just circles forever
         stuck = self.steps_since_food > self.size * self.size
+        if stuck:
+            self.death = "timeout"
         return self.observe(), 0, stuck
 
     def observe(self):

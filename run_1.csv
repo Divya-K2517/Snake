@@ -1,0 +1,7 @@
+episode,score,length,total_reward,steps,epsilon,avg_loss,died_by
+1,0,3,-10,10,0,0,wall
+2,0,3,-10,18,0,0,wall
+3,0,3,-10,17,0,0,wall
+4,0,3,-10,21,0,0,wall
+5,0,3,-10,17,0,0,wall
+6,0,3,-10,10,0,0,wall
