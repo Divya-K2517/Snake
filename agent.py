@@ -23,7 +23,29 @@ def choose_action(state):
     dense2.forward(relu1.output)
 
     action = int(np.argmax(dense2.output)) #choose the action with the highest output value
+    print(state, dense2.output)
     return action
+
+def compute_target(reward, next_q, done, gamma=0.9):
+    #target value is: reward you just got + γ × the best Q-value in the new state
+    #target is either 10 (ate food), 0(moved), or -10(died)
+    #gamma is how much future reward counts
+    #next-q is an array of the Q-values for the next state, which is the output of the neural network for the next state
+    #if the game is done, then gamma = 0 because there is no next state to consider
+    #later on will compare the target value to the Q-value for the action that was taken
+    if done:
+        gamma = 0
+    return reward + gamma * np.max(next_q)
+
+def compute_gradient(target, q_values, action):
+    #loss is the difference between the target value and the Q-value for the action that was taken
+    #loss = (guess-target)^2
+    #gradient is the derivative of the loss (2*(guess-target)) with respect to q
+    #q_values is an array of the 3 q-values for the 3 possible actions, which is the output of the neural network for the current state
+    #action is the action that was taken (0, 1, or 2)
+    gradients = np.zeros_like(q_values) #create an array of zeros with the same shape as q_values
+    gradients[action] = 2 * (q_values[action] - target) #set the gradient for the action that was taken to be the derivative of the loss with respect to q
+    return gradients #return the gradients for all actions
 
 game = SnakeGame(size=18)
 runLogging = RunLog(path="run_1.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
