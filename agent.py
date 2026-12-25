@@ -1,7 +1,7 @@
 import pygame
 import numpy as np
 from snake import CELL, SnakeGame, draw
-from network import Layer_Dense, Activation_ReLU
+from network import Layer_Dense, Activation_ReLU, Optimizer_Adam
 from logger import RunLog
 
 #11 nodes in input layer, 64 nodes in hidden layer, 3 nodes in output layer
@@ -13,6 +13,8 @@ from logger import RunLog
 dense1 = Layer_Dense(11, 64)
 relu1 = Activation_ReLU() #the relu activation function determines which neurons are activated based on the input
 dense2 = Layer_Dense(64, 3) #3 outputs for the 3 possible actions: straight(0), right(1), left(2)
+optimizer1 = Optimizer_Adam(learning_rate=0.001)
+optimizer2 = Optimizer_Adam(learning_rate=0.001)
 
 def choose_action(state):
     #takes in a state (the observation from the SnakeGame) and returns an action (0, 1, or 2)
@@ -46,6 +48,50 @@ def compute_gradient(target, q_values, action):
     gradients = np.zeros_like(q_values) #create an array of zeros with the same shape as q_values
     gradients[action] = 2 * (q_values[action] - target) #set the gradient for the action that was taken to be the derivative of the loss with respect to q
     return gradients #return the gradients for all actions
+
+def train_step (state, action, reward, next_state, done, optimizer1, optimizer2):
+    #forward pass on next_state to get the next_q values
+    #forward pass on state to get the q_values for the current state
+        #each layer's forward pass remembers its last input and backward pass uses that last input
+        #so if we did forward() on state then would have this: 
+            #1. forward(state) -> self.inputs = state
+            #2. forward(next_state) -> self.inputs = next_state
+            #3. backward(gradient) -> uses self.inputs (next_state)
+                #^ essentially does "the guess for the next state was wrong by x" instead of "the guess for the current state was wrong by x"
+        #so instead do forward() on next_state first:
+            #1. forward(next_state) -> save next_q
+            #2. forward(state) -> self.inputs = state
+            #3. backward(gradient) -> uses self.inputs (state)
+    dense1.forward(next_state.reshape(1, 11))
+    relu1.forward(dense1.output)
+    dense2.forward(relu1.output)
+    next_q = dense2.output[0] #save the next_q values for the next state
+    dense1.forward(state.reshape(1, 11))
+    relu1.forward(dense1.output)
+    dense2.forward(relu1.output)
+    q = dense2.output[0] #get the q_values for the current state
+        #q has shape (1,3), so q[0] is the first and only row of q
+
+    #get target value for the action that was taken
+    #get gradient for the action that was taken
+    target = compute_target(reward, next_q, done)
+    gradient = compute_gradient(target, q, action)
+
+    #backward pass
+        #during backwards pass the term 2 * l2_lambda * self.weights is added to self.dweights
+        #this term shrinks weights towards 0 and is useful when weights get too large
+        #^^this is not a problem rn
+    dense2.backward(gradient.reshape(1, 3), l2_lambda=0) #reshape gradient to be a 2D array with 1 row and 3 columns
+    relu1.backward(dense2.dinputs)
+    dense1.backward(relu1.dinputs, l2_lambda=0)
+
+    #update dense1 and dense2, using adam optimizer
+    optimizer1.update_params(dense1)
+    optimizer2.update_params(dense2)
+
+    #return loss 
+    return (q[action] - target) ** 2 
+
 
 game = SnakeGame(size=18)
 runLogging = RunLog(path="run_1.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
