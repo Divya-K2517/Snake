@@ -25,7 +25,7 @@ def choose_action(state):
     dense2.forward(relu1.output)
 
     action = int(np.argmax(dense2.output)) #choose the action with the highest output value
-    print(state, dense2.output)
+    #print(state, dense2.output)
     return action
 
 def compute_target(reward, next_q, done, gamma=0.9):
@@ -94,7 +94,7 @@ def train_step (state, action, reward, next_state, done, optimizer1, optimizer2)
 
 
 game = SnakeGame(size=18)
-runLogging = RunLog(path="run_1.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
+runLogging = RunLog(path="run_2.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
 
 pygame.init()
 screen = pygame.display.set_mode((game.size * CELL, game.size * CELL)) #create a pygame window to display the snake game
@@ -104,22 +104,41 @@ state = game.reset() #reset the game and get the initial state (observation)
 episode = 1
 steps = 0
 total_reward = 0
+losses = [] #will be used later to get avg loss
 
 while True:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             pygame.quit()
             raise SystemExit
-    #make the next move through choose_action
-    state, reward, done = game.step(choose_action(state))
+    #decide on the next action through choose_action
+    action = choose_action(state) #returns an index 0-2
+    #make the action, record the reward, done state, and next state
+    next_state, reward, done = game.step(action)
+    #train step:
+        #does a forward pass on the state and next state
+        #determines gradient of the loss with respect to q
+            #positive gradient means q was too high, so lower it. vice versa
+            #gradient of greater magnitude means the loss was more sensitive to q
+            #gradient = 2*(q-target) for the action taken
+        #does backward pass to understand how the weights/biases should change
+        #optimizers update weights/biases of the network
+    loss = train_step(state, action, reward, next_state, done, optimizer1, optimizer2)
+    losses.append(loss)
+
     steps += 1
     total_reward += reward
+
+    state = next_state
     if done:
         print(f"episode {episode}  score {game.score}  length {len(game.body)}  died by {game.death}")
+        avg_loss = np.average(losses)
         runLogging.log(episode, game.score, len(game.body), total_reward, steps,
-                epsilon=0, avg_loss=0, died_by=game.death)
+                epsilon=0, avg_loss=avg_loss, died_by=game.death)
         episode += 1
         steps, total_reward = 0, 0
+        losses = []
         state = game.reset()
     draw(screen, game)
     clock.tick(10)
+
