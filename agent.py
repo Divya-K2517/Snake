@@ -140,5 +140,5 @@ while True:
         losses = []
         state = game.reset()
     draw(screen, game)
-    clock.tick(10)
+    clock.tick(1000)
 
