@@ -1,0 +1,3 @@
+numpy
+pygame
+noisetosignal @ git+https://github.com/Divya-K2517/NoiseToSignal.git@v0.1.0

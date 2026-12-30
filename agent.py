@@ -1,8 +1,12 @@
 import pygame
 import numpy as np
+import random
 from snake import CELL, SnakeGame, draw
 from network import Layer_Dense, Activation_ReLU, Optimizer_Adam, save_model
 from logger import RunLog
+
+random.seed(0)   
+np.random.seed(0) 
 
 #11 nodes in input layer, 64 nodes in hidden layer, 3 nodes in output layer
 #the 11 inputs are from the observe() function of SnakeGame
@@ -17,7 +21,7 @@ optimizer1 = Optimizer_Adam(learning_rate=0.001)
 optimizer2 = Optimizer_Adam(learning_rate=0.001)
 
 
-def choose_action(state):
+def choose_action(state, epsilon):
     #takes in a state (the observation from the SnakeGame) and returns an action (0, 1, or 2)
     dense1.forward(state.reshape(1, 11)) 
         #reshape the observation to be a 2D array with 1 row and 11 columns
@@ -25,6 +29,7 @@ def choose_action(state):
     relu1.forward(dense1.output)
     dense2.forward(relu1.output)
 
+    #epsilon is wto introduce some type of randomness to choose_action()
     if np.random.rand() < epsilon: #with probability epsilon, choose random action
         #choose randomly from 0, 1, or 2
         action = np.random.choice([0,1,2])
@@ -33,7 +38,7 @@ def choose_action(state):
         action = int(np.argmax(dense2.output)) 
 
     #print(state, dense2.output)
-    return action
+    return action, epsilon
 
 def compute_target(reward, next_q, done, gamma=0.9):
     #target value is: reward you just got + γ × the best Q-value in the new state
@@ -99,83 +104,85 @@ def train_step (state, action, reward, next_state, done, optimizer1, optimizer2)
     #return loss 
     return (q[action] - target) ** 2 
 
+def train():
+    #main training loop
+    game = SnakeGame(size=18)
+    runLogging = RunLog(path="test.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
 
-game = SnakeGame(size=18)
-runLogging = RunLog(path="run_3.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
+    pygame.init()
+    screen = pygame.display.set_mode((game.size * CELL, game.size * CELL)) #create a pygame window to display the snake game
+    clock = pygame.time.Clock()
+    state = game.reset() #reset the game and get the initial state (observation)
 
-pygame.init()
-screen = pygame.display.set_mode((game.size * CELL, game.size * CELL)) #create a pygame window to display the snake game
-clock = pygame.time.Clock()
-state = game.reset() #reset the game and get the initial state (observation)
+    episode = 1
+    steps = 0
+    total_reward = 0
+    losses = [] #will be used later to get avg loss
+    recent_scores = [] #save last 100 scores
+    recent_scores_best_avg = 0
 
-episode = 1
-steps = 0
-total_reward = 0
-losses = [] #will be used later to get avg loss
-recent_scores = [] #save last 100 scores
-recent_scores_best_avg = 0
-epsilon = 1.0 #to introduce some type of randomness to choose_action()
-
-# #danger = [straight, right, left] (1 if deadly, 0 if safe)
-# #heading = [up, right, down, left] (1 if heading that way, 0 otherwise)
-# #food = [left, right, up, down] (1 if food is in that direction, 0 otherwise)
-# state = np.array([0,0,0, 1,0,0,0, 0,0,1,0], dtype=np.float32) #no danger heading up food up
-# action = 0
-# reward = 10
-# done = True
-# for i in range (500):
-#     loss = train_step(state, action, reward, next_state=state, done=done, optimizer1=optimizer1, optimizer2=optimizer2)
-#     if i % 50 == 0 or i == 499:
-#         print(i, "q:", dense2.output[0].round(3), "loss:", round(float(loss), 4))
+    # #danger = [straight, right, left] (1 if deadly, 0 if safe)
+    # #heading = [up, right, down, left] (1 if heading that way, 0 otherwise)
+    # #food = [left, right, up, down] (1 if food is in that direction, 0 otherwise)
+    # state = np.array([0,0,0, 1,0,0,0, 0,0,1,0], dtype=np.float32) #no danger heading up food up
+    # action = 0
+    # reward = 10
+    # done = True
+    # for i in range (500):
+    #     loss = train_step(state, action, reward, next_state=state, done=done, optimizer1=optimizer1, optimizer2=optimizer2)
+    #     if i % 50 == 0 or i == 499:
+    #         print(i, "q:", dense2.output[0].round(3), "loss:", round(float(loss), 4))
 
 
-while True:
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            pygame.quit()
-            raise SystemExit
-    #decide on the next action through choose_action
-    action = choose_action(state) #returns an index 0-2
-    # if steps > 300:
-    #     print("steps >300", state, dense2.output[0], action)
-    #make the action, record the reward, done state, and next state
-    next_state, reward, done = game.step(action)
-    #train step:
-        #does a forward pass on the state and next state
-        #determines gradient of the loss with respect to q
-            #positive gradient means q was too high, so lower it. vice versa
-            #gradient of greater magnitude means the loss was more sensitive to q
-            #gradient = 2*(q-target) for the action taken
-        #does backward pass to understand how the weights/biases should change
-        #optimizers update weights/biases of the network
-    loss = train_step(state, action, reward, next_state, done, optimizer1, optimizer2)
-    losses.append(loss)
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                raise SystemExit
+        #decide on the next action through choose_action
+        action, epsilon = choose_action(state, epsilon=1.0) #returns an index 0-2
+        # if steps > 300:
+        #     print("steps >300", state, dense2.output[0], action)
+        #make the action, record the reward, done state, and next state
+        next_state, reward, done = game.step(action)
+        #train step:
+            #does a forward pass on the state and next state
+            #determines gradient of the loss with respect to q
+                #positive gradient means q was too high, so lower it. vice versa
+                #gradient of greater magnitude means the loss was more sensitive to q
+                #gradient = 2*(q-target) for the action taken
+            #does backward pass to understand how the weights/biases should change
+            #optimizers update weights/biases of the network
+        loss = train_step(state, action, reward, next_state, done, optimizer1, optimizer2)
+        losses.append(loss)
 
-    steps += 1
-    total_reward += reward
+        steps += 1
+        total_reward += reward
 
-    state = next_state
+        state = next_state
 
-    if done:
-        print(f"episode {episode}  score {game.score}  length {len(game.body)}  died by {game.death}")
-        avg_loss = np.average(losses)
-        runLogging.log(episode, game.score, len(game.body), total_reward, steps,
-                epsilon=epsilon, avg_loss=avg_loss, died_by=game.death)
-        episode += 1
-        epsilon = max(epsilon*0.99, 0.01)
-        steps, total_reward = 0, 0
+        if done:
+            print(f"episode {episode}  score {game.score}  length {len(game.body)}  died by {game.death}")
+            avg_loss = np.average(losses)
+            runLogging.log(episode, game.score, len(game.body), total_reward, steps,
+                    epsilon=epsilon, avg_loss=avg_loss, died_by=game.death)
+            episode += 1
+            epsilon = max(epsilon*0.99, 0.01)
+            steps, total_reward = 0, 0
 
-        losses = []
-        #update avg scores
-        recent_scores.append(game.score)
-        if len(recent_scores) > 100:
-            recent_scores.pop(0)
-        avg = np.average(recent_scores)
-        if avg > recent_scores_best_avg and len(recent_scores) == 100:
-            recent_scores_best_avg = avg
-            save_model([dense1, dense2], "best_model_run3", "run_3_model")
+            losses = []
+            #update avg scores
+            recent_scores.append(game.score)
+            if len(recent_scores) > 100:
+                recent_scores.pop(0)
+            avg = np.average(recent_scores)
+            if avg > recent_scores_best_avg and len(recent_scores) == 100:
+                recent_scores_best_avg = avg
+                save_model([dense1, dense2], "test", "test")
 
-        state = game.reset()
-    draw(screen, game)
-    clock.tick(1000)
+            state = game.reset()
+        draw(screen, game)
+        clock.tick(1000)
 
+if __name__ == "__main__":
+    train()
