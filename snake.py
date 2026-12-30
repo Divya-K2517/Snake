@@ -93,6 +93,30 @@ class SnakeGame:
         food = [fx < hx, fx > hx, fy < hy, fy > hy] 
         return np.array(danger + heading + food, dtype=np.float32)
 
+    def reachable(self, start):
+        #will return the number of free cells that can be reached from the start
+        #begin at start, check each of its neighbors
+
+        if self.is_deadly(start): #base case 
+            return 0
+
+        seen = {start}
+        stack = [start]
+        count = 0
+
+        while stack:
+            #pop a cell 
+            curr = stack.pop() #pops last elem
+            count += 1
+            #for each of the neighbors if !deadly + !seen + !blocked
+                #then add to seen and stack
+            neighbors = [(curr[0], curr[1]-1), (curr[0]+1, curr[1]), (curr[0], curr[1]+1), (curr[0]-1, curr[1])]
+            for n in neighbors:
+                if (not self.is_deadly(n)) and (n not in seen):
+                    #is_deadly checks that the sqaure is in bounds and not a part of the body
+                    seen.add(n) #seen is a set 
+                    stack.append(n)
+        return count
 
 def draw(screen, game):
     screen.fill((20, 20, 28)) #fills the screen with a dark color
@@ -140,4 +164,12 @@ def play():
 
 
 if __name__ == "__main__":
-    play()
+    #play()
+    from snake import SnakeGame
+
+    g = SnakeGame(size=5)
+    g.body = [(1,0), (1,1), (1,2), (1,3), (1,4), (2,4)]  # head first
+
+    print(g.reachable((0,0)))   # expect 5
+    print(g.reachable((2,0)))   # expect 15
+    print(g.reachable((1,0)))   # expect 0 (that's the head)
