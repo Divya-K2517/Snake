@@ -117,6 +117,7 @@ def train():
     episode = 1
     steps = 0
     total_reward = 0
+    epsilon = 1.0
     losses = [] #will be used later to get avg loss
     recent_scores = [] #save last 100 scores
     recent_scores_best_avg = 0
@@ -133,14 +134,13 @@ def train():
     #     if i % 50 == 0 or i == 499:
     #         print(i, "q:", dense2.output[0].round(3), "loss:", round(float(loss), 4))
 
-
     while True:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 raise SystemExit
         #decide on the next action through choose_action
-        action, epsilon = choose_action(state, epsilon=1.0) #returns an index 0-2
+        action, epsilon = choose_action(state, epsilon) #returns an index 0-2
         # if steps > 300:
         #     print("steps >300", state, dense2.output[0], action)
         #make the action, record the reward, done state, and next state
