@@ -1,7 +1,7 @@
 import pygame
 import numpy as np
 from snake import CELL, SnakeGame, draw
-from network import Layer_Dense, Activation_ReLU, Optimizer_Adam
+from network import Layer_Dense, Activation_ReLU, Optimizer_Adam, save_model
 from logger import RunLog
 
 #11 nodes in input layer, 64 nodes in hidden layer, 3 nodes in output layer
@@ -112,6 +112,8 @@ episode = 1
 steps = 0
 total_reward = 0
 losses = [] #will be used later to get avg loss
+recent_scores = [] #save last 100 scores
+recent_scores_best_avg = 0
 epsilon = 1.0 #to introduce some type of randomness to choose_action()
 
 # #danger = [straight, right, left] (1 if deadly, 0 if safe)
@@ -153,6 +155,7 @@ while True:
     total_reward += reward
 
     state = next_state
+
     if done:
         print(f"episode {episode}  score {game.score}  length {len(game.body)}  died by {game.death}")
         avg_loss = np.average(losses)
@@ -161,7 +164,17 @@ while True:
         episode += 1
         epsilon = max(epsilon*0.99, 0.01)
         steps, total_reward = 0, 0
+
         losses = []
+        #update avg scores
+        recent_scores.append(game.score)
+        if len(recent_scores) > 100:
+            recent_scores.pop(0)
+        avg = np.average(recent_scores)
+        if avg > recent_scores_best_avg and len(recent_scores) == 100:
+            recent_scores_best_avg = avg
+            save_model([dense1, dense2], "best_model_run3", "run_3_model")
+
         state = game.reset()
     draw(screen, game)
     clock.tick(1000)
