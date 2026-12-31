@@ -8,13 +8,13 @@ from logger import RunLog
 random.seed(0)   
 np.random.seed(0) 
 
-#11 nodes in input layer, 64 nodes in hidden layer, 3 nodes in output layer
-#the 11 inputs are from the observe() function of SnakeGame
+#14 nodes in input layer, 64 nodes in hidden layer, 3 nodes in output layer
+#the 14 inputs are from the observe() function of SnakeGame
     #^which returns and array of 11 elems
         #danger = [straight, right, left] (1 if deadly, 0 if safe)
         #heading = [up, right, down, left] (1 if heading that way, 0 otherwise)
         #food = [left, right, up, down] (1 if food is in that direction, 0 otherwise)
-dense1 = Layer_Dense(11, 64)
+dense1 = Layer_Dense(14, 64)
 relu1 = Activation_ReLU() #the relu activation function determines which neurons are activated based on the input
 dense2 = Layer_Dense(64, 3) #3 outputs for the 3 possible actions: straight(0), right(1), left(2)
 optimizer1 = Optimizer_Adam(learning_rate=0.001)
@@ -23,7 +23,7 @@ optimizer2 = Optimizer_Adam(learning_rate=0.001)
 
 def choose_action(state, epsilon):
     #takes in a state (the observation from the SnakeGame) and returns an action (0, 1, or 2)
-    dense1.forward(state.reshape(1, 11)) 
+    dense1.forward(state.reshape(1, 14)) 
         #reshape the observation to be a 2D array with 1 row and 11 columns
         #since to pass it through the neural network, it needs to be a 2D array (batch size, features)
     relu1.forward(dense1.output)
@@ -74,11 +74,11 @@ def train_step (state, action, reward, next_state, done, optimizer1, optimizer2)
             #1. forward(next_state) -> save next_q
             #2. forward(state) -> self.inputs = state
             #3. backward(gradient) -> uses self.inputs (state)
-    dense1.forward(next_state.reshape(1, 11))
+    dense1.forward(next_state.reshape(1, 14))
     relu1.forward(dense1.output)
     dense2.forward(relu1.output)
     next_q = dense2.output[0] #save the next_q values for the next state
-    dense1.forward(state.reshape(1, 11))
+    dense1.forward(state.reshape(1, 14))
     relu1.forward(dense1.output)
     dense2.forward(relu1.output)
     q = dense2.output[0] #get the q_values for the current state
@@ -107,7 +107,7 @@ def train_step (state, action, reward, next_state, done, optimizer1, optimizer2)
 def train():
     #main training loop
     game = SnakeGame(size=18)
-    runLogging = RunLog(path="test.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
+    runLogging = RunLog(path="run_4.csv") #create a RunLog object to log the results of each run of the snake game to a csv file
 
     pygame.init()
     screen = pygame.display.set_mode((game.size * CELL, game.size * CELL)) #create a pygame window to display the snake game
@@ -178,7 +178,7 @@ def train():
             avg = np.average(recent_scores)
             if avg > recent_scores_best_avg and len(recent_scores) == 100:
                 recent_scores_best_avg = avg
-                save_model([dense1, dense2], "test", "test")
+                save_model([dense1, dense2], "run_4", "best_model_run4")
 
             state = game.reset()
         draw(screen, game)

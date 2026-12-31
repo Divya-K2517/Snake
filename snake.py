@@ -91,7 +91,10 @@ class SnakeGame:
                   for a in (STRAIGHT, RIGHT, LEFT)]
         heading = [self.direction == d for d in range(4)]
         food = [fx < hx, fx > hx, fy < hy, fy > hy] 
-        return np.array(danger + heading + food, dtype=np.float32)
+        #for each direction we can turn, find the num of reachable cells in that direction
+        space = [self.reachable(self._next_cell((self.direction + TURN[a]) % 4))/(self.size * self.size)
+                  for a in (STRAIGHT, RIGHT, LEFT)] #divide so that space is between 0-1
+        return np.array(danger + heading + food + space, dtype=np.float32)
 
     def reachable(self, start):
         #will return the number of free cells that can be reached from the start
@@ -164,12 +167,5 @@ def play():
 
 
 if __name__ == "__main__":
-    #play()
-    from snake import SnakeGame
-
-    g = SnakeGame(size=5)
-    g.body = [(1,0), (1,1), (1,2), (1,3), (1,4), (2,4)]  # head first
-
-    print(g.reachable((0,0)))   # expect 5
-    print(g.reachable((2,0)))   # expect 15
-    print(g.reachable((1,0)))   # expect 0 (that's the head)
+    play()
+    
